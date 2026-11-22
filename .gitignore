@@ -7,3 +7,6 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 llm_eval/*.tmp
+data/*.building
+agent_logs/
+agent_eval/*.tmp

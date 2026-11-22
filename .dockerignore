@@ -7,3 +7,6 @@ data/raw
 .ruff_cache
 **/.ipynb_checkpoints
 .DS_Store
+*.duckdb
+data/*.building
+agent_logs/

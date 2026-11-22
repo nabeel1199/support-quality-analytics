@@ -61,6 +61,8 @@ PRICES = {
     "claude-sonnet-5-5": (2.00, 10.00),
     "claude-haiku-5-5": (0.10, 0.50),
 }
+# Cache reads are 0.05x input on these models; the usual 0.1x elsewhere. Cache writes (5-minute) are 1.25x.
+CACHE_READ_PRICES = {"claude-opus-5-5": 0.20, "claude-sonnet-5-5": 0.10}
 # Rough per-call token use for `estimate` before any real calls exist (input, output incl. thinking).
 GUESS_TOKENS = {"writer": (1_800, 2_500), "judge": (2_200, 2_000)}
 
@@ -278,7 +280,7 @@ def cost_usd(model: str, usage: dict) -> Optional[float]:
     p_in, p_out = PRICES[model]
     return (usage["input_tokens"] * p_in
             + usage.get("cache_creation_input_tokens", 0) * p_in * 1.25
-            + usage.get("cache_read_input_tokens", 0) * p_in * 0.1
+            + usage.get("cache_read_input_tokens", 0) * CACHE_READ_PRICES.get(model, p_in * 0.1)
             + usage["output_tokens"] * p_out) / 1e6
 
 

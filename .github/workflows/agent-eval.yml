@@ -1,0 +1,48 @@
+name: Agent eval (live API)
+
+# Runs the golden questions against the real Claude API. Manual only, because it costs money.
+# Needs a repository secret called ANTHROPIC_API_KEY (Settings -> Secrets and variables -> Actions).
+on:
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Only the first N questions (blank = all)"
+        required: false
+        default: "5"
+      model:
+        description: "Model"
+        required: false
+        default: "claude-opus-5-5"
+      effort:
+        description: "Effort (low, medium, high, xhigh, max)"
+        required: false
+        default: "medium"
+
+jobs:
+  eval:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements*.txt
+      - run: pip install -r requirements-llm.txt
+      - name: Build the data
+        run: python scripts/generate_data.py
+      - name: Ask the golden questions
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          LIMIT: ${{ inputs.limit }}
+          MODEL: ${{ inputs.model }}
+          EFFORT: ${{ inputs.effort }}
+        run: python src/data_agent.py eval --model "$MODEL" --effort "$EFFORT" ${LIMIT:+--limit "$LIMIT"}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: agent-eval-results
+          path: |
+            agent_eval/results.jsonl
+            agent_logs/runs.jsonl
+          if-no-files-found: ignore
