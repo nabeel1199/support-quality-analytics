@@ -1,0 +1,96 @@
+version: 2
+
+models:
+  - name: data_quality
+    description: The five data problems in the raw tickets, the rows each affects and how it is handled.
+    data_tests:
+      - row_count: {arguments: {expected: 5}}
+    columns:
+      - name: ord
+        data_tests: [unique, not_null]
+      - name: rows_affected
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 1000000}}
+
+  - name: fct_tickets
+    description: >
+      One row per ticket after cleaning: duplicates removed, CSAT outside 1-5 set to NULL, bad timestamps
+      excluded from durations and SLA, unknown agents kept with team 'Unknown', blank channels labelled 'unknown'.
+    columns:
+      - name: ticket_id
+        data_tests: [unique, not_null]
+      - name: agent_id
+        description: Known agents must exist in dim_agents; unknown ones are counted in data_quality.
+        data_tests:
+          - relationships:
+              arguments: {to: ref('dim_agents'), field: agent_id}
+              config: {where: "team <> 'Unknown'"}
+      - name: channel
+        data_tests:
+          - accepted_values: {arguments: {values: [chat, email, phone, social, unknown]}}
+      - name: priority
+        data_tests:
+          - accepted_values: {arguments: {values: [P1, P2, P3]}}
+      - name: csat
+        description: Survey score 1-5, NULL when there was no valid survey answer.
+        data_tests:
+          - value_between: {arguments: {min_value: 1, max_value: 5}}
+      - name: resolution_hours
+        description: NULL when the ticket was resolved before it was created (bad timestamp).
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 100000}}
+      - name: sla_met
+        description: Resolved within the priority's target (P1 4h, P2 24h, P3 72h). NULL when the timestamps are bad.
+      - name: tenure_band
+        data_tests:
+          - accepted_values: {arguments: {values: ['0-3 months', '3-6 months', '6+ months', Unknown]}}
+
+  - name: dim_agents
+    description: One row per agent.
+    columns:
+      - name: agent_id
+        data_tests: [unique, not_null]
+
+  - name: fct_qa_criterion_results
+    description: One row per QA evaluation x criterion, with the criterion's weight.
+    data_tests:
+      - unique_combination: {arguments: {columns: [evaluation_id, criterion]}}
+    columns:
+      - name: criterion
+        data_tests:
+          - relationships: {arguments: {to: ref('rubric'), field: criterion}}
+      - name: result
+        data_tests:
+          - accepted_values: {arguments: {values: [pass, fail]}}
+
+  - name: fct_qa_evaluations
+    description: One row per QA evaluation. Score = % of rubric points passed; a failed critical criterion is an auto-fail.
+    columns:
+      - name: evaluation_id
+        data_tests: [unique, not_null]
+      - name: ticket_id
+        data_tests:
+          - relationships: {arguments: {to: ref('fct_tickets'), field: ticket_id}}
+      - name: qa_score
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 0, max_value: 100}}
+      - name: criteria_failed
+        data_tests:
+          - value_between: {arguments: {min_value: 0, max_value: 6}}
+
+  - name: fct_calibration_judgements
+    description: Every evaluator's pass/fail per calibration ticket x criterion.
+    columns:
+      - name: result
+        data_tests:
+          - accepted_values: {arguments: {values: [pass, fail]}}
+
+  - name: fct_calibration_consensus
+    description: Majority view per calibration ticket x criterion (4+ of 6 evaluators). NULL when the vote splits 3-3.
+    data_tests:
+      - unique_combination: {arguments: {columns: [session_month, ticket_id, criterion]}}
+    columns:
+      - name: consensus
+        data_tests:
+          - accepted_values: {arguments: {values: [pass, fail]}}

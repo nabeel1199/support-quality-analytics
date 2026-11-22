@@ -1,0 +1,10 @@
+support_quality:
+  target: dev
+  outputs:
+    dev:
+      type: duckdb
+      path: "{{ env_var('DBT_DUCKDB_PATH', 'target/support_quality.duckdb') }}"
+      threads: 1
+      settings:
+        # One thread keeps float sums in the same order on every run, as in src/pipeline.py.
+        threads: 1

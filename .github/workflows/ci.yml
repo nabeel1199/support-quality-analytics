@@ -21,7 +21,7 @@ jobs:
           cache: pip
           cache-dependency-path: requirements*.txt
       - name: Install dependencies
-        run: pip install -r requirements-dev.txt
+        run: pip install -r requirements-dev.txt -r requirements-dbt.txt
       - name: Lint
         run: ruff check src scripts tests
       - name: Unit and end-to-end tests
@@ -31,6 +31,9 @@ jobs:
           python scripts/generate_data.py
           python src/pipeline.py
           python src/build_dashboard.py
+      - name: dbt build (every model and data test, including reconciliations)
+        working-directory: dbt
+        run: dbt build --profiles-dir .
       # Skipped until LLM results are committed. After that it fails if they no longer match the
       # data or prompts, instead of passing with nothing to check.
       - name: Replay the saved LLM evaluator responses (no API key needed)

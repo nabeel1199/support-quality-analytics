@@ -10,3 +10,6 @@ llm_eval/*.tmp
 data/*.building
 agent_logs/
 agent_eval/*.tmp
+.venv-llm/
+dbt/target/
+dbt/logs/

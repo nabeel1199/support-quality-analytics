@@ -1,0 +1,7 @@
+criterion,weight,is_critical
+greeting,10,false
+verification,20,true
+accuracy,25,true
+policy_compliance,20,true
+empathy,10,false
+documentation,15,false

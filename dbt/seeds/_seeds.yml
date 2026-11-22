@@ -1,0 +1,14 @@
+version: 2
+
+seeds:
+  - name: rubric
+    description: The six QA criteria, their weights (summing to 100) and whether failing one is an auto-fail.
+    columns:
+      - name: criterion
+        data_tests: [unique, not_null]
+      - name: weight
+        data_tests:
+          - not_null
+          - value_between: {arguments: {min_value: 1, max_value: 100}}
+      - name: is_critical
+        data_tests: [not_null]

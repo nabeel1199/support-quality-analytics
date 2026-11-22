@@ -1,0 +1,92 @@
+version: 2
+
+models:
+  - name: headline_kpis
+    description: One row with the year's headline figures. Percentages are 0-100, rounded to one decimal.
+    data_tests:
+      - row_count: {arguments: {expected: 1}}
+    columns:
+      - name: sla_met_pct
+        data_tests: [{value_between: {arguments: {min_value: 0, max_value: 100}}}]
+      - name: csat_pct
+        data_tests: [{value_between: {arguments: {min_value: 0, max_value: 100}}}]
+      - name: auto_fail_pct
+        data_tests: [{value_between: {arguments: {min_value: 0, max_value: 100}}}]
+  - name: monthly_ops
+    description: Volume, SLA, resolution time, escalations, reopens and CSAT by month.
+    columns:
+      - name: month
+        data_tests: [unique, not_null]
+      - name: sla_met_pct
+        data_tests: [{value_between: {arguments: {min_value: 0, max_value: 100}}}]
+  - name: channel_ops
+    description: First response time, SLA and CSAT by channel.
+    columns:
+      - name: channel
+        data_tests: [unique, not_null]
+  - name: category_ops
+    description: Handle time, escalations, reopens, SLA and CSAT by ticket category.
+    columns:
+      - name: category
+        data_tests: [unique, not_null]
+  - name: sla_by_weekday
+    description: SLA attainment by weekday and priority.
+    data_tests:
+      - unique_combination: {arguments: {columns: [weekday_num, priority]}}
+  - name: qa_monthly
+    description: QA score and auto-fail rate by month.
+    columns:
+      - name: month
+        data_tests: [unique, not_null]
+  - name: qa_by_criterion
+    description: Error Pareto. Fails per criterion and its share of all failed criteria.
+    columns:
+      - name: criterion
+        data_tests: [unique, not_null]
+  - name: qa_by_tenure
+    description: QA score and auto-fail rate by agent tenure band.
+    columns:
+      - name: tenure_band
+        data_tests: [unique, not_null]
+  - name: qa_vs_outcomes
+    description: Reopen, escalation and CSAT for tickets with and without a critical QA error.
+    columns:
+      - name: qa_result
+        data_tests: [unique, not_null]
+  - name: criterion_impact
+    description: CSAT and reopen rate when each criterion passed vs failed.
+    columns:
+      - name: criterion
+        data_tests: [unique, not_null]
+  - name: evaluator_calibration
+    description: Each evaluator's agreement with the majority, by critical vs soft-skill criteria, and the direction of disagreement.
+    data_tests:
+      - unique_combination: {arguments: {columns: [evaluator_id, criteria_type]}}
+    columns:
+      - name: agreement_pct
+        data_tests: [{value_between: {arguments: {min_value: 0, max_value: 100}}}]
+  - name: evaluator_scoring
+    description: Each evaluator's average live QA score vs the overall average.
+    columns:
+      - name: evaluator_id
+        data_tests: [unique, not_null]
+  - name: coaching_impact
+    description: Team C (coached from Apr 2026) vs other teams, before and after. Established agents only.
+    data_tests:
+      - row_count: {arguments: {expected: 2}}
+  - name: coaching_did
+    description: Difference-in-differences effect of coaching on QA score and auto-fail rate, in points.
+    data_tests:
+      - row_count: {arguments: {expected: 1}}
+  - name: coaching_trend
+    description: Auto-fail rate and QA score by quarter, coached vs other teams.
+    data_tests:
+      - unique_combination: {arguments: {columns: [quarter, grp]}}
+  - name: agent_scorecard
+    description: Latest quarter per agent. Ranked only with 12+ evaluations; the bottom 10% are flagged as a coaching priority.
+    columns:
+      - name: agent_id
+        data_tests: [unique, not_null]
+      - name: flag
+        data_tests:
+          - accepted_values: {arguments: {values: ['Coaching priority']}}

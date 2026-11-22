@@ -10,3 +10,6 @@ data/raw
 *.duckdb
 data/*.building
 agent_logs/
+dbt/target
+dbt/logs
+.venv-llm

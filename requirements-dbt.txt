@@ -1,0 +1,4 @@
+-r requirements.txt
+# The dbt version of the pipeline (dbt/). Needs Python 3.10+.
+dbt-core==1.12.7
+dbt-duckdb==1.11.1

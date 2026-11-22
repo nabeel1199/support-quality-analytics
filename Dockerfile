@@ -6,8 +6,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 # Dependencies first, so this layer is cached until the requirements change.
-COPY requirements.txt requirements-dev.txt ./
-RUN pip install --no-cache-dir -r requirements-dev.txt
+COPY requirements.txt requirements-dev.txt requirements-dbt.txt ./
+RUN pip install --no-cache-dir -r requirements-dev.txt -r requirements-dbt.txt
 
 COPY . .
 

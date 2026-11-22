@@ -1,0 +1,26 @@
+version: 2
+
+models:
+  - name: stg_tickets
+    description: Raw ticket loads with explicit columns. Not de-duplicated on purpose, so data_quality can count the problems.
+    columns:
+      - name: ticket_id
+        data_tests: [not_null]
+  - name: stg_agents
+    description: The agent list.
+    columns:
+      - name: agent_id
+        data_tests: [unique, not_null]
+      - name: team
+        data_tests: [not_null]
+  - name: stg_qa_evaluations
+    description: One row per QA evaluation, one pass/fail column per criterion.
+    columns:
+      - name: evaluation_id
+        data_tests: [unique, not_null]
+      - name: ticket_id
+        data_tests: [not_null]
+  - name: stg_calibration
+    description: Calibration sessions, one row per evaluator x ticket.
+    data_tests:
+      - unique_combination: {arguments: {columns: [session_month, ticket_id, evaluator_id]}}

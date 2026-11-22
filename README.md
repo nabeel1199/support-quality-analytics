@@ -53,6 +53,36 @@ Analytics for a customer-support operation (80 agents, 63,180 tickets, 7,304 QA 
 
 **QA scoring:** 6 criteria with weights: greeting 10, verification 20, accuracy 25, policy compliance 20, empathy 10, documentation 15. Score = % of points passed. A failed **critical** criterion (verification, accuracy, policy) is counted as an **auto-fail**.
 
+## The same pipeline in dbt
+
+The numbered SQL files above are a typical hand-run pipeline: scripts run in a fixed order, with dependencies that exist only in the file names. [`dbt/`](dbt/) rebuilds the whole pipeline as a dbt project (dbt-core with DuckDB), so the dependencies, tests and documentation are explicit.
+
+**Documentation and lineage graph:** https://nabeel1199.github.io/support-quality-analytics/dbt/
+
+| Layer | Models | What changed in the migration |
+|---|---|---|
+| Sources and staging | 4 raw CSV sources → `stg_*` views | Raw columns made explicit; nothing cleaned yet, so `data_quality` can still count every problem. |
+| Core | `fct_tickets`, `fct_qa_evaluations`, `fct_qa_criterion_results`, `fct_calibration_judgements`, `fct_calibration_consensus`, `dim_agents`, `data_quality`, plus the rubric as a **seed** | Table names follow dbt conventions; every dependency is a `ref()`, so dbt works out the build order. |
+| Reporting | The 17 published tables (`headline_kpis`, `monthly_ops`, `agent_scorecard`, ...) | Metric formulas that were copied between files (SLA %, CSAT %, the coached-group label) are now **macros**, defined once. |
+| Exposures | The dashboard and the Claude agent | The lineage graph shows which tables each consumer depends on. |
+
+**77 data tests run on every build.** They include `unique`, `not_null`, `accepted_values` and `relationships` (unknown agents are excluded on purpose and counted in `data_quality` instead), range checks on every percentage, and these **reconciliations**:
+
+- Every raw ticket row is accounted for: cleaned tickets + duplicates removed = raw rows.
+- The ticket total is the same in every report (headline, by month, channel, category, weekday).
+- Every QA evaluation is scored once, and each QA report adds back up to the same total.
+- The data-quality counts match what is left in the cleaned table.
+- The difference-in-differences result equals the coached change minus the other teams' change.
+
+**The migration is proven, not assumed.** [`tests/test_dbt.py`](tests/test_dbt.py) runs `dbt build` and compares all 23 tables with the original SQL pipeline: same columns, types, values and row order. It also feeds dbt a bad load (a duplicated QA evaluation and an unknown channel) and checks that the build fails on exactly those tests. CI runs `dbt build` on every push.
+
+```bash
+pip install -r requirements-dbt.txt   # Python 3.10+
+python scripts/generate_data.py
+cd dbt && dbt build --profiles-dir .  # 27 models, 1 seed, 77 tests
+dbt docs generate --static --profiles-dir .
+```
+
 ## LLM evaluator (experiment)
 
 **Question:** can an LLM score support tickets against this rubric as well as the QA team, and is it better calibrated than QE04 and QE06?
@@ -158,6 +188,8 @@ Every question is logged to `agent_logs/runs.jsonl` with its queries, tokens (in
 ├── sql/                          # all analysis logic (5 files, run in order)
 ├── sql/llm/agreement.sql         # LLM evaluator: every rater vs truth and the human majority
 ├── src/pipeline.py               # runs the SQL, exports results to exports/*.csv
+├── dbt/                          # the same pipeline as a dbt project: models, seed, macros, tests, exposures
+├── docs/dbt/index.html           # generated dbt docs and lineage graph (GitHub Pages)
 ├── src/llm_evaluator.py          # LLM evaluator: write transcripts, judge blind, analyse
 ├── llm_eval/                     # saved API responses (replayed by CI and the tests)
 ├── src/data_agent.py             # "Ask the data" agent: SQL + docs tools, guardrails, eval harness
@@ -195,8 +227,8 @@ docker run --rm support-quality-analytics pytest   # run the tests
 ## Tests and CI
 
 ```bash
-pip install -r requirements-dev.txt
-pytest            # 123 tests, about 15 seconds
+pip install -r requirements-dev.txt -r requirements-dbt.txt
+pytest            # 148 tests, about 25 seconds (the 25 dbt tests are skipped if dbt isn't installed)
 ruff check src scripts tests
 ```
 
@@ -204,7 +236,8 @@ ruff check src scripts tests
 - **End-to-end tests** (`tests/test_pipeline.py`) generate the full dataset and run every SQL file. They check that the generator is reproducible, every export has rows, all injected dirty data is found, scores and percentages stay in range, the headline numbers match this README, and the exports are **identical on every run**.
 - **LLM evaluator tests** (`tests/test_llm_evaluator.py`) use a fake API client, so they need no key and cost nothing. They check that the judge never sees the answer, that requests use structured output and the refusal fallback, that saved responses are reused and stale ones redone, that unusable or leaky output is rejected, and that a perfect judge scores exactly 100% while a single missed error is counted once.
 - **Agent tests** (`tests/test_data_agent.py`) also use a fake client. They try to get past every guardrail (writes, multiple statements, raw tables, system catalogs, file reads, a slow cross join) both through the checks and directly on the database connection. They also check that a rejected query reaches the model as an error it can recover from, that parallel tool calls are answered in one message, that thinking blocks go back unchanged, that the request settings are right, and that the eval harness scores a perfect agent 100% and catches a wrong or unsupported answer.
-- **GitHub Actions** (`.github/workflows/ci.yml`) runs on every push and pull request, on Python 3.10 and 3.12. It lints, runs the tests, rebuilds the data, exports and dashboard and fails if the committed results differ from a fresh run, then builds the Docker image and runs the pipeline and tests inside it. When LLM evaluator results are committed, it also replays them and fails if they are out of date.
+- **dbt tests** (`tests/test_dbt.py`) build the dbt project, check that all 23 tables are identical to the original SQL pipeline's, and check that a bad load fails the build on the right data tests.
+- **GitHub Actions** (`.github/workflows/ci.yml`) runs on every push and pull request, on Python 3.10 and 3.12. It lints, runs the tests, rebuilds the data, exports and dashboard, runs `dbt build` and fails if the committed results differ from a fresh run, then builds the Docker image and runs the pipeline and tests inside it. When LLM evaluator results are committed, it also replays them and fails if they are out of date.
 
 The run-to-run check caught two real issues. Tied agents in the scorecard came out in a different order on each run, so every sorted export now has a tie-breaker. Parallel aggregation also added floats in a different order each time, which could flip a rounded average (11.85 → 11.8 or 11.9), so the pipeline runs DuckDB on one thread.
 

@@ -1,0 +1,32 @@
+version: 2
+
+exposures:
+  - name: support_dashboard
+    label: Support quality dashboard
+    type: dashboard
+    maturity: high
+    url: https://nabeel1199.github.io/support-quality-analytics/
+    description: The public dashboard built from the reporting tables.
+    owner: {name: Nabeel Khan}
+    depends_on:
+      - ref('headline_kpis')
+      - ref('monthly_ops')
+      - ref('channel_ops')
+      - ref('sla_by_weekday')
+      - ref('qa_by_criterion')
+      - ref('qa_vs_outcomes')
+      - ref('evaluator_calibration')
+      - ref('coaching_trend')
+      - ref('agent_scorecard')
+  - name: ask_the_data_agent
+    label: Ask the data (Claude agent)
+    type: application
+    maturity: medium
+    description: The Claude agent in src/data_agent.py queries the cleaned and reporting tables read-only.
+    owner: {name: Nabeel Khan}
+    depends_on:
+      - ref('fct_tickets')
+      - ref('fct_qa_evaluations')
+      - ref('fct_qa_criterion_results')
+      - ref('headline_kpis')
+      - ref('agent_scorecard')

@@ -1,0 +1,33 @@
+# The support-quality pipeline (sql/01..05) rebuilt as a dbt project.
+# Run from this folder:  dbt build   (after `python scripts/generate_data.py`)
+name: support_quality
+version: "1.0.0"
+profile: support_quality
+config-version: 2
+
+model-paths: ["models"]
+seed-paths: ["seeds"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+target-path: "target"
+clean-targets: ["target", "dbt_packages", "logs"]
+
+models:
+  support_quality:
+    staging:
+      +materialized: view
+      +docs: {node_color: "#8aa1b1"}
+    core:
+      +materialized: table
+      +docs: {node_color: "#3f6c8f"}
+    reporting:
+      +materialized: table
+      +docs: {node_color: "#c27c0e"}
+
+seeds:
+  support_quality:
+    rubric:
+      +column_types: {criterion: varchar, weight: integer, is_critical: boolean}
+
+flags:
+  send_anonymous_usage_stats: false

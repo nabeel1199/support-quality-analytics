@@ -1,0 +1,16 @@
+version: 2
+
+sources:
+  - name: raw
+    description: Raw CSV exports from the ticketing and QA systems (synthetic, from scripts/generate_data.py).
+    meta:
+      external_location: "read_csv_auto('{{ env_var('DBT_RAW_DIR', '../data/raw') }}/{name}.csv')"
+    tables:
+      - name: tickets
+        description: One row per ticket load. Contains known problems (duplicates, bad timestamps, invalid CSAT, unknown agents, blank channels).
+      - name: agents
+        description: The agent list, with team and hire date.
+      - name: qa_evaluations
+        description: One row per QA evaluation, with a pass/fail column per rubric criterion.
+      - name: calibration
+        description: Monthly calibration sessions, where all six evaluators score the same tickets.
