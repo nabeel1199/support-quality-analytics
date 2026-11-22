@@ -13,3 +13,4 @@ agent_eval/*.tmp
 .venv-llm/
 dbt/target/
 dbt/logs/
+dbt/.user.yml
